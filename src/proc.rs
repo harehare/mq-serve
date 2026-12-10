@@ -15,6 +15,7 @@ pub struct SpawnOptions<'a> {
     pub no_ignore: bool,
     pub no_recursive: bool,
     pub allow_remote_access: bool,
+    pub allowed_hosts: &'a [String],
     pub paths: &'a [PathBuf],
     pub target: Option<String>,
 }
@@ -46,6 +47,10 @@ pub fn spawn_background(opts: &SpawnOptions) -> u32 {
     }
     if opts.allow_remote_access {
         args.push("--dangerously-allow-remote".to_string());
+    }
+    for host in opts.allowed_hosts {
+        args.push("--allowed-host".to_string());
+        args.push(host.clone());
     }
     for p in opts.paths {
         args.push(p.to_string_lossy().into_owned());

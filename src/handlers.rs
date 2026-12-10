@@ -27,6 +27,7 @@ use tokio::sync::broadcast;
 use tracing::debug;
 
 use crate::query::{execute_query, query_files};
+use crate::security::HostPolicy;
 use crate::session::save_session;
 use crate::watcher::{collect_markdown_files, recursive_mode};
 
@@ -77,6 +78,11 @@ pub struct AppState {
     pub no_ignore: bool,
     pub no_recursive: bool,
     pub allow_remote_access: bool,
+    /// Extra `Host` names given with `--allowed-host`.
+    pub allowed_hosts: Vec<String>,
+    pub host_policy: HostPolicy,
+    /// Secret required to change the served paths.
+    pub token: String,
 }
 
 fn persist(state: &AppState) {
@@ -283,8 +289,11 @@ pub async fn list_files(State(state): State<Arc<AppState>>) -> Json<GroupsRespon
 
                 files.sort_by(|a, b| a.name.cmp(&b.name));
 
-                let base = crate::paths::is_pattern(root)
-                    .then(|| crate::paths::pattern_base(root).to_string_lossy().into_owned());
+                let base = crate::paths::is_pattern(root).then(|| {
+                    crate::paths::pattern_base(root)
+                        .to_string_lossy()
+                        .into_owned()
+                });
 
                 FileGroup {
                     root: root.to_string_lossy().into_owned(),
@@ -308,10 +317,7 @@ pub struct FileQuery {
     pub path: String,
 }
 
-async fn read_allowed_file(
-    state: &AppState,
-    path: &str,
-) -> Result<String, (StatusCode, String)> {
+async fn read_allowed_file(state: &AppState, path: &str) -> Result<String, (StatusCode, String)> {
     let path = PathBuf::from(path);
     let paths = state.paths.read().unwrap().clone();
     let path_check = path.clone();
@@ -486,6 +492,7 @@ pub async fn restart(State(state): State<Arc<AppState>>) -> StatusCode {
     let allow_remote_access = state.allow_remote_access;
     let no_ignore = state.no_ignore;
     let no_recursive = state.no_recursive;
+    let allowed_hosts = state.allowed_hosts.clone();
     tokio::spawn(async move {
         tokio::time::sleep(std::time::Duration::from_millis(200)).await;
         crate::registry::unregister(port);
@@ -496,6 +503,7 @@ pub async fn restart(State(state): State<Arc<AppState>>) -> StatusCode {
             no_ignore,
             no_recursive,
             allow_remote_access,
+            allowed_hosts: &allowed_hosts,
             paths: &[],
             target: None,
         });

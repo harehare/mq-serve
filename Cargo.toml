@@ -36,8 +36,8 @@ serde = {version = "1", features = ["derive"]}
 serde_json = "1"
 reqwest = {version = "0.13", features = ["json"]}
 tokio = {version = "1", features = ["full"]}
-tower-http = {version = "0.7", features = ["cors"]}
 tracing = "0.1"
 tracing-subscriber = {version = "0.3", features = ["env-filter", "fmt"]}
 globset = "0.4.20"
+getrandom = "0.4"
 
