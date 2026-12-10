@@ -6,11 +6,10 @@ use std::{
 };
 
 use axum::{
-    Router,
+    Router, middleware,
     routing::{get, post},
 };
 use tokio::{signal, sync::broadcast};
-use tower_http::cors::CorsLayer;
 use tracing::info;
 
 use crate::{
@@ -19,6 +18,7 @@ use crate::{
         run_query_all, search_files, serve_asset, ws_handler,
     },
     registry,
+    security::{HostPolicy, generate_token, guard_origin, require_token, write_token_file},
     session::{load_session, save_session},
     watcher::spawn_watcher,
 };
@@ -38,6 +38,7 @@ pub async fn start(
     allow_remote_access: bool,
     no_ignore: bool,
     no_recursive: bool,
+    allowed_hosts: Vec<String>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     if !is_loopback(bind) && !allow_remote_access {
         return Err(format!(
@@ -96,15 +97,23 @@ pub async fn start(
         no_ignore,
         no_recursive,
         allow_remote_access,
+        host_policy: HostPolicy::new(bind, &allowed_hosts),
+        allowed_hosts,
+        token: generate_token()?,
     });
 
     save_session(port, &merged, &targets);
     registry::register(port, std::process::id(), bind);
 
-    let app = Router::new()
-        .route("/api/status", get(get_status))
+    let token = state.token.clone();
+    let protected = Router::new()
         .route("/api/add", post(add_files))
         .route("/api/remove", post(remove_files))
+        .route_layer(middleware::from_fn_with_state(state.clone(), require_token));
+
+    let app = Router::new()
+        .merge(protected)
+        .route("/api/status", get(get_status))
         .route("/api/files", get(list_files))
         .route("/api/file", get(get_file))
         .route("/api/query", post(run_query))
@@ -113,7 +122,7 @@ pub async fn start(
         .route("/api/restart", post(restart))
         .route("/ws", get(ws_handler))
         .fallback(serve_asset)
-        .layer(CorsLayer::permissive())
+        .layer(middleware::from_fn_with_state(state.clone(), guard_origin))
         .with_state(state);
 
     let addr: SocketAddr = format!("{}:{}", bind, port).parse()?;
@@ -123,6 +132,10 @@ pub async fn start(
     // On /api/restart the replacement process is spawned before the old one
     // has released the port, so give it a few seconds to become free.
     let listener = bind_with_retry(addr).await?;
+
+    // Written only once the port is ours, so that a failed start cannot clobber
+    // the token of the server already listening there.
+    write_token_file(port, &token)?;
 
     info!("mq-serve listening on {}", addr);
     println!("mq-serve: serving at {} (pid {})", url, std::process::id());

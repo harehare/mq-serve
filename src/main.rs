@@ -4,6 +4,7 @@ mod paths;
 mod proc;
 mod query;
 mod registry;
+mod security;
 mod server;
 mod session;
 mod watcher;
@@ -88,7 +89,7 @@ async fn main() {
 
     if is_mq_serve_running(&url).await {
         if !paths.is_empty() {
-            match add_paths_to_server(&url, &paths, cli.target.clone()).await {
+            match add_paths_to_server(cli.port, &paths, cli.target.clone()).await {
                 Ok(()) => println!("mq-serve: added files to {}", url),
                 Err(e) => {
                     eprintln!("mq-serve: failed to add files: {}", e);
@@ -124,6 +125,7 @@ async fn main() {
             cli.allow_remote,
             cli.no_ignore,
             cli.no_recursive,
+            cli.allowed_hosts.clone(),
         )
         .await
         {
@@ -138,6 +140,7 @@ async fn main() {
             no_ignore: cli.no_ignore,
             no_recursive: cli.no_recursive,
             allow_remote_access: cli.allow_remote,
+            allowed_hosts: &cli.allowed_hosts,
             paths: &paths,
             target: cli.target.clone(),
         });
@@ -238,8 +241,26 @@ async fn is_mq_serve_running(url: &str) -> bool {
     }
 }
 
+/// POSTs to an endpoint that requires the running server's token.
+async fn post_with_token(port: u16, path: &str, body: serde_json::Value) -> Result<(), String> {
+    let token = security::read_token_file(port)
+        .ok_or_else(|| format!("no token file for port {}; restart the server", port))?;
+
+    reqwest::Client::new()
+        .post(format!("http://localhost:{}{}", port, path))
+        .header(security::TOKEN_HEADER, token)
+        .json(&body)
+        .timeout(std::time::Duration::from_secs(5))
+        .send()
+        .await
+        .and_then(|r| r.error_for_status())
+        .map_err(|e| e.to_string())?;
+
+    Ok(())
+}
+
 async fn add_paths_to_server(
-    url: &str,
+    port: u16,
     paths: &[PathBuf],
     target: Option<String>,
 ) -> Result<(), String> {
@@ -248,33 +269,19 @@ async fn add_paths_to_server(
         .map(|p| p.to_string_lossy().into_owned())
         .collect();
 
-    reqwest::Client::new()
-        .post(format!("{}/api/add", url))
-        .json(&serde_json::json!({ "paths": path_strings, "target": target }))
-        .timeout(std::time::Duration::from_secs(5))
-        .send()
-        .await
-        .map_err(|e| e.to_string())?;
-
-    Ok(())
+    let body = serde_json::json!({ "paths": path_strings, "target": target });
+    post_with_token(port, "/api/add", body).await
 }
 
-async fn remove_paths_from_server(url: &str, paths: &[PathBuf]) -> Result<(), String> {
+async fn remove_paths_from_server(port: u16, paths: &[PathBuf]) -> Result<(), String> {
     let path_strings: Vec<String> = paths
         .iter()
         .map(|p| paths::normalize(p))
         .map(|p| p.to_string_lossy().into_owned())
         .collect();
 
-    reqwest::Client::new()
-        .post(format!("{}/api/remove", url))
-        .json(&serde_json::json!({ "paths": path_strings }))
-        .timeout(std::time::Duration::from_secs(5))
-        .send()
-        .await
-        .map_err(|e| e.to_string())?;
-
-    Ok(())
+    let body = serde_json::json!({ "paths": path_strings });
+    post_with_token(port, "/api/remove", body).await
 }
 
 /// Polls /api/status every 200 ms until the server responds or timeout expires.
@@ -336,7 +343,7 @@ async fn close_paths(port: u16, paths: &[PathBuf]) {
         eprintln!("mq-serve: no server running on port {}", port);
         std::process::exit(1);
     }
-    match remove_paths_from_server(&url, paths).await {
+    match remove_paths_from_server(port, paths).await {
         Ok(()) => println!("mq-serve: removed {} path(s) from {}", paths.len(), url),
         Err(e) => {
             eprintln!("mq-serve: failed to remove files: {}", e);

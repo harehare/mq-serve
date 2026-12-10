@@ -28,6 +28,11 @@ pub struct Cli {
     #[arg(long = "dangerously-allow-remote")]
     pub allow_remote: bool,
 
+    /// Additional host name to accept in the Host header, e.g. the DNS name
+    /// used to reach a remote server. Repeatable.
+    #[arg(long = "allowed-host", value_name = "HOST")]
+    pub allowed_hosts: Vec<String>,
+
     /// Do not automatically open the browser.
     #[arg(long)]
     pub no_open: bool,
