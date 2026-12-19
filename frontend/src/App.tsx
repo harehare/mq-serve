@@ -3,6 +3,7 @@ import type { FileGroup, MultiQueryResponse, SearchResult, Session } from './typ
 import { loadSession, saveSession } from './store/session'
 import { useWebSocket } from './hooks/useWebSocket'
 import { useDropzone } from './hooks/useDropzone'
+import { useVimKeys } from './hooks/useVimKeys'
 import { renderMarkdown, type ParseResult } from './lib/markdown'
 import { preprocessMdx } from './lib/mdx'
 import { isTrivial, pushHistory, readUrlQuery, syncUrl, toggleSaved } from './lib/queries'
@@ -61,6 +62,11 @@ export default function App() {
   }, [])
 
   const visibleGroups = groupsForSlug(groups, groupSlugState)
+  useVimKeys({
+    files: visibleGroups.flatMap((g) => g.files.map((f) => f.path)),
+    currentPath: session.currentPath,
+    onSelect: (p) => { void loadFile(p) },
+  })
   const scopedGroup = groupSlugState !== null && visibleGroups.length !== groups.length
 
   const debouncedQuery = useDebounce(session.query, 350)

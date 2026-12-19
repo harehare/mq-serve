@@ -391,6 +391,8 @@ html, body {
   font-family: inherit;
 }
 .file-item-btn:hover { background: var(--bg); }
+.file-item-btn:has(.tree-file-icon) { display: flex; align-items: center; gap: 6px; }
+.file-item-btn > span { overflow: hidden; text-overflow: ellipsis; }
 
 /* ── Tree view ── */
 .tree-dir-item { list-style: none; }
@@ -411,6 +413,8 @@ html, body {
   font-family: inherit;
 }
 .tree-dir-label:hover { background: var(--bg); color: var(--text); }
+.tree-file-icon { flex-shrink: 0; color: var(--text-muted); }
+.file-item.active .tree-file-icon { color: var(--accent); }
 .tree-dir-label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ── Search panel ── */
