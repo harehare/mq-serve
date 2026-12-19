@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronDown, ChevronRight, Folder, FolderOpen } from 'lucide-react'
+import { ChevronDown, ChevronRight, FileText, Folder, FolderOpen } from 'lucide-react'
 import type { Session } from '../../types'
 
 export interface TreeFile {
@@ -78,7 +78,8 @@ export function TreeNodeView({ node, currentPath, labelMode, onSelect, depth }: 
                     onClick={() => onSelect(node.path)}
                     title={node.path}
                 >
-                    {label}
+                    <FileText size={13} className="tree-file-icon" />
+                    <span>{label}</span>
                 </button>
             </li>
         )
