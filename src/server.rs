@@ -14,8 +14,8 @@ use tracing::info;
 
 use crate::{
     handlers::{
-        AppState, add_files, get_file, get_status, list_files, remove_files, restart, run_query,
-        run_query_all, search_files, serve_asset, ws_handler,
+        AppState, add_files, get_checks, get_file, get_status, list_files, remove_files, restart, run_query,
+        run_query_all, search_files, serve_asset, set_check, ws_handler,
     },
     registry,
     security::{HostPolicy, generate_token, guard_origin, require_token, write_token_file},
@@ -100,6 +100,7 @@ pub async fn start(
         host_policy: HostPolicy::new(bind, &allowed_hosts),
         allowed_hosts,
         token: generate_token()?,
+        checks: Mutex::new(HashMap::new()),
     });
 
     save_session(port, &merged, &targets);
@@ -116,6 +117,7 @@ pub async fn start(
         .route("/api/status", get(get_status))
         .route("/api/files", get(list_files))
         .route("/api/file", get(get_file))
+        .route("/api/checks", get(get_checks).post(set_check))
         .route("/api/query", post(run_query))
         .route("/api/query-all", post(run_query_all))
         .route("/api/search", post(search_files))

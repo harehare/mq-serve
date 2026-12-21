@@ -83,6 +83,9 @@ pub struct AppState {
     pub host_policy: HostPolicy,
     /// Secret required to change the served paths.
     pub token: String,
+    /// Task-list checkbox state toggled in the browser, per file path.
+    /// Kept in memory only, so it disappears when the server exits.
+    pub checks: Mutex<HashMap<String, HashMap<usize, bool>>>,
 }
 
 fn persist(state: &AppState) {
@@ -341,6 +344,37 @@ pub async fn get_file(
     Query(params): Query<FileQuery>,
 ) -> Result<String, (StatusCode, String)> {
     read_allowed_file(&state, &params.path).await
+}
+
+// ── /api/checks ───────────────────────────────────────────────────────────────
+
+pub async fn get_checks(
+    State(state): State<Arc<AppState>>,
+    Query(params): Query<FileQuery>,
+) -> Json<HashMap<usize, bool>> {
+    let checks = state.checks.lock().unwrap();
+    Json(checks.get(&params.path).cloned().unwrap_or_default())
+}
+
+#[derive(Deserialize)]
+pub struct CheckRequest {
+    pub path: String,
+    pub index: usize,
+    pub checked: bool,
+}
+
+pub async fn set_check(
+    State(state): State<Arc<AppState>>,
+    Json(req): Json<CheckRequest>,
+) -> StatusCode {
+    state
+        .checks
+        .lock()
+        .unwrap()
+        .entry(req.path)
+        .or_default()
+        .insert(req.index, req.checked);
+    StatusCode::NO_CONTENT
 }
 
 // ── POST /api/query ───────────────────────────────────────────────────────────

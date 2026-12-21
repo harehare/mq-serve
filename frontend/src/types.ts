@@ -32,6 +32,7 @@ export interface Session {
   theme: string;
   wideView: boolean;
   showToc: boolean;
+  tocWidth: number;
   showRaw: boolean;
   fontSize: "small" | "medium" | "large" | "xlarge";
   groupOrder: string[];

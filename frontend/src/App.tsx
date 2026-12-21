@@ -396,6 +396,8 @@ export default function App() {
         wideView={session.wideView}
         showToc={session.showToc}
         onShowTocChange={(t) => updateSession({ showToc: t })}
+        tocWidth={session.tocWidth}
+        onTocWidthChange={(w) => updateSession({ tocWidth: w })}
         isLoading={isLoading}
         openPaths={session.openPaths}
         currentPath={session.currentPath}
