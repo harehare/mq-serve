@@ -14,6 +14,8 @@ interface Props {
   wideView: boolean
   showToc: boolean
   onShowTocChange: (v: boolean) => void
+  tocWidth: number
+  onTocWidthChange: (w: number) => void
   isLoading: boolean
   openPaths: string[]
   currentPath: string | null
@@ -25,7 +27,7 @@ function fileName(path: string): string {
   return path.split('/').pop() ?? path
 }
 
-export default function Preview({ parseResult, rawContent, showRaw, wideView, showToc, onShowTocChange, isLoading, openPaths, currentPath, onTabSelect, onTabClose }: Props) {
+export default function Preview({ parseResult, rawContent, showRaw, wideView, showToc, onShowTocChange, tocWidth, onTocWidthChange, isLoading, openPaths, currentPath, onTabSelect, onTabClose }: Props) {
   const articleRef = useRef<HTMLElement>(null)
   const mainRef = useRef<HTMLDivElement>(null)
   const [highlightedCode, setHighlightedCode] = useState('')
@@ -36,6 +38,37 @@ export default function Preview({ parseResult, rawContent, showRaw, wideView, sh
     if (!showRaw || !rawContent) return
     highlightMarkdown(rawContent).then(setHighlightedCode)
   }, [rawContent, showRaw])
+
+  // Make GFM task-list checkboxes interactive. State lives on the server in
+  // memory only (gone when mq-serve exits).
+  useEffect(() => {
+    const article = articleRef.current
+    if (showRaw || !article || !currentPath) return
+    const boxes = Array.from(article.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'))
+    boxes.forEach((b) => { b.disabled = false })
+    let cancelled = false
+    fetch(`/api/checks?path=${encodeURIComponent(currentPath)}`)
+      .then((r) => (r.ok ? r.json() : {}))
+      .then((saved: Record<string, boolean>) => {
+        if (cancelled) return
+        boxes.forEach((b, i) => { if (i in saved) b.checked = saved[i] })
+      })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [parseResult?.html, currentPath, showRaw])
+
+  const handleCheckChange = useCallback((e: React.ChangeEvent<HTMLElement>) => {
+    const t = e.target as HTMLInputElement
+    const article = articleRef.current
+    if (t.type !== 'checkbox' || !article || !currentPath) return
+    const index = Array.from(article.querySelectorAll('input[type="checkbox"]')).indexOf(t)
+    if (index < 0) return
+    fetch('/api/checks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: currentPath, index, checked: t.checked }),
+    }).catch(() => {})
+  }, [currentPath])
 
   // Click-to-zoom for images and rendered mermaid diagrams.
   const handlePreviewClick = useCallback((e: React.MouseEvent<HTMLElement>) => {
@@ -102,13 +135,14 @@ export default function Preview({ parseResult, rawContent, showRaw, wideView, sh
                 className="preview"
                 style={{ maxWidth }}
                 onClick={handlePreviewClick}
+                onChange={handleCheckChange}
                 dangerouslySetInnerHTML={{ __html: parseResult?.html ?? '' }}
               />
             </>
           )}
         </div>
         {showToc && parseResult && parseResult.headings.length > 0 && (
-          <Toc headings={parseResult.headings} scrollContainer={mainRef} onClose={() => onShowTocChange(false)} />
+          <Toc headings={parseResult.headings} scrollContainer={mainRef} width={tocWidth} onWidthChange={onTocWidthChange} onClose={() => onShowTocChange(false)} />
         )}
       </div>
       {zoom && (

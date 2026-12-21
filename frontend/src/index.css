@@ -565,6 +565,7 @@ html, body {
 
 /* ── ToC ── */
 .toc {
+  position: relative;
   width: 220px;
   flex-shrink: 0;
   border-left: 1px solid var(--border);
@@ -573,6 +574,17 @@ html, body {
   font-size: 12px;
   background: var(--surface);
 }
+
+.toc-resizer {
+  position: absolute;
+  left: -3px;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  z-index: 1;
+}
+.toc-resizer:hover { background: var(--border); }
 
 .toc-header {
   display: flex;
@@ -746,7 +758,7 @@ html, body {
 .preview hr { border: none; border-top: 1px solid var(--border); margin: 24px 0; }
 
 /* Task lists */
-.preview input[type="checkbox"] { margin-right: 6px; }
+.preview input[type="checkbox"] { margin-right: 6px; cursor: pointer; }
 
 /* GitHub-style alerts (> [!NOTE], [!TIP], [!IMPORTANT], [!WARNING], [!CAUTION]) */
 .preview .markdown-alert {

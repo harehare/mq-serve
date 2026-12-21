@@ -10,6 +10,7 @@ const defaultSession: Session = {
   theme: "system",
   wideView: false,
   showToc: false,
+  tocWidth: 220,
   showRaw: false,
   fontSize: "medium",
   groupOrder: [],
